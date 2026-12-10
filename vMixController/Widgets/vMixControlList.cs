@@ -28,7 +28,16 @@ namespace vMixController.Widgets
         {
             get
             {
-                return (ObservableCollection<string>)GetValue(ItemsProperty);
+                var v = (ObservableCollection<string>)GetValue(ItemsProperty);
+                if (v == null)
+                {
+                    // Create a per-instance collection so multiple controls never share the
+                    // DP default instance. This also covers XmlSerializer-deserialized instances,
+                    // which skip the constructor. SetCurrentValue keeps any binding intact.
+                    v = new ObservableCollection<string>();
+                    SetCurrentValue(ItemsProperty, v);
+                }
+                return v;
             }
 
             set
@@ -39,7 +48,7 @@ namespace vMixController.Widgets
 
         // Using a DependencyProperty as the backing store for MyProperty.  This enables animation, styling, binding, etc...
         public static readonly DependencyProperty ItemsProperty =
-            DependencyProperty.Register("Items", typeof(ObservableCollection<string>), typeof(vMixControlList), new PropertyMetadata(new ObservableCollection<string>()));
+            DependencyProperty.Register("Items", typeof(ObservableCollection<string>), typeof(vMixControlList), new PropertyMetadata(null));
 
 
         /// <summary>
@@ -94,6 +103,15 @@ namespace vMixController.Widgets
                 BindingOperations.SetBinding(this, TextProperty, tb);
 
             base.AfterPropertiesChanged();
+        }
+
+        /// <summary>
+        /// Rebuilds the data source binding after DataSource.A was updated because the
+        /// referenced widget was renamed. Called by MainViewModel when migrating references.
+        /// </summary>
+        internal void RefreshDataSourceBinding()
+        {
+            UpdateBinding();
         }
 
         private void UpdateBinding()

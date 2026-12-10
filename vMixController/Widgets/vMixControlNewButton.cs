@@ -61,8 +61,6 @@ namespace vMixController.Widgets
         [NonSerialized]
         int _lastHandledStateRecalcVersion = -1;
 
-        static List<vMixControlButton> _instances = new List<vMixControlButton>();
-
         private bool _hasScriptErrors = false;
 
         /// <summary>
@@ -622,6 +620,16 @@ namespace vMixController.Widgets
                     ?? (_executePushOn = new RelayCommand<object>(
                     (p) =>
                     {
+                        // P0-2 (Issue #76): suppress mouse events promoted from touch to fix double-triggered touch buttons.
+                        // The button template binds both TouchDown/TouchUp and PreviewMouseLeftButtonDown/Up, and nothing in
+                        // this repo marks touch as Handled, so WPF promotes every touch into a full mouse event (including the
+                        // Preview tunnel phase) and one physical touch executes twice (Toggle does not flip, scripts run twice).
+                        // Assumption: the button always receives its own TouchDown/TouchUp (the ancestor MainScrollViewer only
+                        // listens in and never sets Handled). If touch events ever start being marked Handled elsewhere, this
+                        // guard would disable the button entirely; in that case switch to a de-duplicating implementation that
+                        // suppresses promoted mouse events only after touch has fired.
+                        // The check requires TabletDevice.Type == Touch: a pen press raises only StylusDown and never TouchDown,
+                        // and its only entry point is this promoted mouse path, so testing StylusDevice != null alone would break pens.
                         //MouseEventArgs
 
                         switch (Style)
@@ -656,6 +664,8 @@ namespace vMixController.Widgets
                     ?? (_executePushOff = new RelayCommand<object>(
                     (p) =>
                     {
+                        // P0-2 (Issue #76): same as ExecutePushOn - suppress mouse events promoted from touch, see the note above.
+                        if (p is MouseButtonEventArgs mbe && mbe.StylusDevice?.TabletDevice?.Type == TabletDeviceType.Touch) return;
                         Mouse.Capture(null);
                         switch (Style)
                         {
@@ -877,8 +887,7 @@ namespace vMixController.Widgets
             string expression = cmd.Value;
             AddLog("CONDITION CHECK {0}", expression);
             bool result = false;
-            if (vMixControlButtonHelper.CalculateExpression<bool>(expression, PopulateVariables, ExpressionEvaluateFunction, out result))
-                return false;
+            vMixControlButtonHelper.CalculateExpression<bool>(expression, PopulateVariables, ExpressionEvaluateFunction, out result);
             return result;
         }
 
@@ -996,7 +1005,8 @@ namespace vMixController.Widgets
                                 }
                                 vMixControlButtonHelper.CalculateExpression<int>(cmd.SelectedIndex, PopulateVariables, ExpressionEvaluateFunction, out parameter);
                                 AddLog("{2}) GOTO {0} [{1}]", cmd.SelectedIndex, parameter, _pointer + 1);
-                                _pointer = parameter - 1;
+                                if (parameter >= 0 && parameter < commands.Count)
+                                    _pointer = parameter - 1;
                                 _jumpCount++;
                                 break;
                             case NewNativeFunctions.EXECLINK:
@@ -1159,7 +1169,9 @@ namespace vMixController.Widgets
 
                             SetValueByPath(state, path, value);
                             int flag = 0;
-                            while (GetValueByPath(state, path) != value)
+                            // Compare by value, not by reference: state properties may be boxed
+                            // value types, where reference comparison never matches.
+                            while (!Equals(GetValueByPath(state, path), value))
                             {
                                 await Task.Delay(50, cancellationToken);
                                 if (++flag > 10)

@@ -82,7 +82,7 @@
                                                                         <Style.Setters>
                                                                             <Setter Property="Foreground" Value="{Binding Color, Converter={conv:ColorToSolidBrushConverter}}"/>
                                                                             <Setter Property="ContentTemplateSelector" Value="{x:Null}"/>
-                                                                            <Setter Property="ToolTip" Value="{Binding Description}"/>
+                                                                            <Setter Property="ToolTip" Value="{Binding TooltipText}"/>
                                                                         </Style.Setters>
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding ="{Binding IsGroup}" Value="True">

@@ -395,85 +395,94 @@ namespace vMixController.Classes.Scripting
             }
 
             ComparisonOperator op = ComparisonOperator.Equals;
-            string pattern = expectedValue;
             bool ignoreCase = false;
+            bool negate = false;
 
-            string normalizedExpectedValue = expectedValue.Trim();
-            if (normalizedExpectedValue.StartsWith("ignore case:", StringComparison.OrdinalIgnoreCase))
+            // Strip modifiers one at a time so combinations like "not: contains: x"
+            // or "ignore case: not: x" are parsed correctly. The previous implementation
+            // checked every modifier against the raw string, so only the first one matched.
+            string remaining = expectedValue.Trim();
+            while (true)
             {
-                ignoreCase = true;
-                pattern = normalizedExpectedValue.Substring("ignore case:".Length).Trim();
+                if (remaining.StartsWith("ignore case:", StringComparison.OrdinalIgnoreCase))
+                {
+                    ignoreCase = true;
+                    remaining = remaining.Substring("ignore case:".Length).Trim();
+                    continue;
+                }
+                if (remaining.StartsWith("not contains:", StringComparison.OrdinalIgnoreCase))
+                {
+                    op = ComparisonOperator.NotContains;
+                    remaining = remaining.Substring("not contains:".Length).TrimStart();
+                    break;
+                }
+                if (remaining.StartsWith("not:", StringComparison.OrdinalIgnoreCase))
+                {
+                    negate = true;
+                    remaining = remaining.Substring("not:".Length).Trim();
+                    continue;
+                }
+                if (remaining.StartsWith("contains:", StringComparison.OrdinalIgnoreCase))
+                {
+                    op = ComparisonOperator.Contains;
+                    remaining = remaining.Substring("contains:".Length).TrimStart();
+                    break;
+                }
+                if (remaining.StartsWith("regexp:", StringComparison.OrdinalIgnoreCase))
+                {
+                    op = ComparisonOperator.RegExp;
+                    remaining = remaining.Substring("regexp:".Length).TrimStart();
+                    break;
+                }
+                if (remaining.StartsWith("starts with:", StringComparison.OrdinalIgnoreCase))
+                {
+                    op = ComparisonOperator.StartsWith;
+                    remaining = remaining.Substring("starts with:".Length).TrimStart();
+                    break;
+                }
+                if (remaining.StartsWith("ends with:", StringComparison.OrdinalIgnoreCase))
+                {
+                    op = ComparisonOperator.EndsWith;
+                    remaining = remaining.Substring("ends with:".Length).TrimStart();
+                    break;
+                }
+                break;
             }
 
-            if (normalizedExpectedValue.StartsWith("not:", StringComparison.OrdinalIgnoreCase))
-            {
-                op = ComparisonOperator.NotEquals;
-                pattern = normalizedExpectedValue.Substring("not:".Length).Trim();
-            }
+            string pattern = remaining;
 
-            if (normalizedExpectedValue.StartsWith("contains:", StringComparison.OrdinalIgnoreCase))
-            {
-                op = ComparisonOperator.Contains;
-                pattern = normalizedExpectedValue.Substring("contains:".Length).TrimStart();
-            }
-            else if (normalizedExpectedValue.StartsWith("not contains:", StringComparison.OrdinalIgnoreCase))
-            {
-                op = ComparisonOperator.NotContains;
-                pattern = normalizedExpectedValue.Substring("not contains:".Length).TrimStart();
-            }
-            else if (normalizedExpectedValue.StartsWith("regexp:", StringComparison.OrdinalIgnoreCase))
-            {
-                op = ComparisonOperator.RegExp;
-                pattern = normalizedExpectedValue.Substring("regexp:".Length).TrimStart();
-            }
-            else if (normalizedExpectedValue.StartsWith("starts with:", StringComparison.OrdinalIgnoreCase))
-            {
-                op = ComparisonOperator.StartsWith;
-                pattern = normalizedExpectedValue.Substring("starts with:".Length).TrimStart();
-            }
-            else if (normalizedExpectedValue.StartsWith("ends with:", StringComparison.OrdinalIgnoreCase))
-            {
-                op = ComparisonOperator.EndsWith;
-                pattern = normalizedExpectedValue.Substring("ends with:".Length).TrimStart();
-            }
+            bool matches;
 
             if (op != ComparisonOperator.Equals && string.IsNullOrEmpty(pattern))
             {
                 if (op == ComparisonOperator.Contains || op == ComparisonOperator.NotContains || op == ComparisonOperator.StartsWith || op == ComparisonOperator.EndsWith)
                 {
-                    if (actualValue == null) return false;
-                    if (op == ComparisonOperator.Contains || op == ComparisonOperator.StartsWith || op == ComparisonOperator.EndsWith)
-                    {
-                        return actualValue.Contains("");
-                    }
+                    if (actualValue == null)
+                        matches = false;
                     else if (op == ComparisonOperator.NotContains)
-                    {
-                        return !actualValue.Contains("");
-                    }
+                        matches = false;
+                    else
+                        matches = true;
                 }
-                if (op == ComparisonOperator.RegExp)
+                else // RegExp is the only remaining non-Equals operator
                 {
-                    return string.IsNullOrEmpty(actualValue);
+                    matches = string.IsNullOrEmpty(actualValue);
                 }
             }
-
-            if (actualValue == null)
+            else if (actualValue == null)
             {
-                switch (op)
-                {
-                    case ComparisonOperator.Equals:
-                        return pattern == null;
-                    case ComparisonOperator.Contains:
-                    case ComparisonOperator.NotContains:
-                    case ComparisonOperator.RegExp:
-                    case ComparisonOperator.StartsWith:
-                    case ComparisonOperator.EndsWith:
-                        return false;
-                    default:
-                        return false;
-                }
+                matches = op == ComparisonOperator.Equals && pattern == null;
+            }
+            else
+            {
+                matches = CompareCore(actualValue, pattern, op, ignoreCase);
             }
 
+            return negate ? !matches : matches;
+        }
+
+        private static bool CompareCore(string actualValue, string pattern, ComparisonOperator op, bool ignoreCase)
+        {
             StringComparison stringComparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             RegexOptions regexOptions = ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
 

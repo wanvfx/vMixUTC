@@ -84,8 +84,9 @@ namespace vMixController.Widgets
             if (!Reverse)
             {
                 var t = Time + delta;
-                SendLink(Constants.TIMER_EVENT_ONTICK, t.TotalSeconds / DefaultTime.TotalSeconds);
-                if (t < DefaultTime)
+                if (DefaultTime != TimeSpan.Zero)
+                    SendLink(Constants.TIMER_EVENT_ONTICK, t.TotalSeconds / DefaultTime.TotalSeconds);
+                if (DefaultTime == TimeSpan.Zero || t < DefaultTime)
                     Time = t;
                 else
                 {
@@ -336,6 +337,7 @@ namespace vMixController.Widgets
                 }
                 catch (Exception)
                 {
+                    _changingTime = false;
                     Text = "Wrong Format";
                 }
 

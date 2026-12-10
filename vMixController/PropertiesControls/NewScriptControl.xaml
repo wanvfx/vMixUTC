@@ -104,7 +104,7 @@
                                                                     <TextBlock Visibility="{Binding SelectedValue.XPath, ElementName=Func, Converter={wpfc:StringNullOrEmptyToInverseVisibilityConverter}}">* </TextBlock>
                                                                 </TextBlock>
                                                             </Label>
-                                                            <ComboBox x:Name="Func" Grid.Row="1" IsEditable="True" SelectedItem="{Binding Action, Mode=TwoWay}" DisplayMemberPath="Function" ItemsSource="{Binding Main.NewFunctions, Source={StaticResource Locator}}" PreviewKeyDown="Func_PreviewKeyDown">
+                                                            <ComboBox x:Name="Func" Grid.Row="1" IsEditable="True" SelectedItem="{Binding Action, Mode=TwoWay}" ItemsSource="{Binding Main.NewFunctions, Source={StaticResource Locator}}" PreviewKeyDown="Func_PreviewKeyDown">
                                                                 <ComboBox.ItemsPanel>
                                                                     <ItemsPanelTemplate>
                                                                         <VirtualizingStackPanel/>
@@ -113,7 +113,7 @@
                                                                 <ComboBox.ItemContainerStyle>
                                                                     <Style TargetType="ComboBoxItem">
                                                                         <Style.Setters>
-                                                                            <Setter Property="ToolTip" Value="{Binding Description}"/>
+                                                                            <Setter Property="ToolTip" Value="{Binding TooltipText}"/>
                                                                             <Setter Property="ContentTemplateSelector" Value="{x:Null}"/>
                                                                         </Style.Setters>
                                                                     </Style>

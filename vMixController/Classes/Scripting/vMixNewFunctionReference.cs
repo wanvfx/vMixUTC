@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using vMixControllerSkin.Localization;
 
 namespace vMixController.Classes.Scripting
 {
@@ -45,18 +46,34 @@ namespace vMixController.Classes.Scripting
             get { return _formatString; }
             set
             {
-                HasInput = value.Contains("$Input");
-                HasValue = value.Contains("$Value");
-                HasChannel = value.Contains("$Channel");
-                HasMix = value.Contains("$Mix");
-                HasDuration = value.Contains("$Duration");
-                HasIndex = value.Contains("$SelectedIndex");
-                HasSelectedName = value.Contains("$SelectedName");
-                _formatString = value;
+                var normalized = value ?? string.Empty;
+                HasInput = normalized.Contains("$Input");
+                HasValue = normalized.Contains("$Value");
+                HasChannel = normalized.Contains("$Channel");
+                HasMix = normalized.Contains("$Mix");
+                HasDuration = normalized.Contains("$Duration");
+                HasIndex = normalized.Contains("$SelectedIndex");
+                HasSelectedName = normalized.Contains("$SelectedName");
+                _formatString = normalized;
             }
         }
 
         public int Timeout { get; set; } = 5000;
+
+        /// <summary>
+        /// Tooltip text for the command list. Looks up the localized value by the
+        /// function name and falls back to the English description (or the function
+        /// name itself) when no translation exists yet.
+        /// </summary>
+        public string TooltipText
+        {
+            get
+            {
+                var english = string.IsNullOrWhiteSpace(Description) ? Function : Description;
+                var key = $"Function.{Function}";
+                return LocalizationManager.Instance.GetLocalizedOrOriginal(key, english);
+            }
+        }
 
         public override bool Equals(object obj)
         {

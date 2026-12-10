@@ -103,8 +103,7 @@ namespace vMixController.Widgets
                     return;
                 }
 
-                if (Device != null)
-                    Device.EventReceived -= Device_EventReceived;
+                UnsubscribeFromDevice();
 
                 _deviceCaps = value;
                 RaisePropertyChanged(nameof(DeviceCaps));
@@ -208,6 +207,15 @@ namespace vMixController.Widgets
         private void SubscribeToDevice(Melanchall.DryWetMidi.Multimedia.InputDevice device, int index)
         {
             if (device == null) return;
+
+            if (index < 0)
+            {
+                // Device is no longer in the enumeration (unplugged): release the previous
+                // subscription instead of writing an invalid refcount key.
+                UnsubscribeFromDevice();
+                return;
+            }
+
             device.EventReceived -= Device_EventReceived;
             device.EventReceived += Device_EventReceived;
             if (_subscribedDeviceIndex != index)
@@ -227,6 +235,26 @@ namespace vMixController.Widgets
             }
             if (!device.IsListeningForEvents)
                 device.StartEventsListening();
+        }
+
+        private void UnsubscribeFromDevice()
+        {
+            if (Device != null)
+                Device.EventReceived -= Device_EventReceived;
+
+            if (_subscribedDeviceIndex >= 0 && _deviceRefCounts.TryGetValue(_subscribedDeviceIndex, out var c))
+            {
+                if (c <= 1)
+                {
+                    _deviceRefCounts.Remove(_subscribedDeviceIndex);
+                    if (Device != null && Device.IsListeningForEvents)
+                        Device.StopEventsListening();
+                }
+                else
+                    _deviceRefCounts[_subscribedDeviceIndex] = c - 1;
+            }
+
+            _subscribedDeviceIndex = -1;
         }
 
         public vMixControlMidiInterface()
@@ -273,21 +301,7 @@ namespace vMixController.Widgets
 
             if (managed)
             {
-                if (Device != null)
-                {
-                    Device.EventReceived -= Device_EventReceived;
-                    if (_subscribedDeviceIndex >= 0 && _deviceRefCounts.TryGetValue(_subscribedDeviceIndex, out var c))
-                    {
-                        if (c <= 1)
-                        {
-                            _deviceRefCounts.Remove(_subscribedDeviceIndex);
-                            if (Device.IsListeningForEvents)
-                                Device.StopEventsListening();
-                        }
-                        else
-                            _deviceRefCounts[_subscribedDeviceIndex] = c - 1;
-                    }
-                }
+                UnsubscribeFromDevice();
                 base.Dispose(managed);
                 GC.SuppressFinalize(this);
             }

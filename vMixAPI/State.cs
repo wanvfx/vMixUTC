@@ -571,7 +571,7 @@ namespace vMixAPI
                     handlers.TryRemove(guid, out _)
                 };
                 handlers.TryAdd(h.GUID, h);
-                APIRequestManagerV2.GetApiResponseAsync(url, new WeakAction(h.SendFunctionAPIResponseAction), GetCredentials(), false, ignoreCache);
+                _ = APIRequestManagerV2.GetApiResponseAsync(url, new WeakAction(h.SendFunctionAPIResponseAction), GetCredentials(), false, ignoreCache);
             }
             else
             {
@@ -638,7 +638,7 @@ namespace vMixAPI
 
             string address = string.Format("http://{0}:{1}/api?", _ip, _port);
             string textParameters = "";
-            if (parameters != null)
+            if (parameters != null && parameters.Count > 0)
                 textParameters = parameters.Select(x => x.Key + "=" + System.Web.HttpUtility.UrlEncode(x.Value)).Aggregate((x, y) => x + "&" + y);
             return SendFunction(textParameters);
         }

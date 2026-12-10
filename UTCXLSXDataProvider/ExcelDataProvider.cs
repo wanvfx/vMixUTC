@@ -18,7 +18,7 @@ using vMixControllerSkin;
 
 namespace UTCGoogleSheetsDataProvider
 {
-    public class ExcelDataProvider : DependencyObject, vMixControllerDataProvider.IvMixDataProviderTextInput, INotifyPropertyChanged, IDataErrorInfo
+    public class ExcelDataProvider : DependencyObject, vMixControllerDataProvider.IvMixDataProviderTextInput, INotifyPropertyChanged, IDataErrorInfo, IDisposable
     {
         private DateTime _lastModified = DateTime.MinValue;
         private string[] _cached = Array.Empty<string>();
@@ -115,7 +115,7 @@ namespace UTCGoogleSheetsDataProvider
                 return;
 
             var timestamp = fileInfo.LastWriteTimeUtc;
-            Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 string[] result = null;
                 try
@@ -146,6 +146,7 @@ namespace UTCGoogleSheetsDataProvider
                     }
                     else
                     {
+                        _lastModified = timestamp;
                         _hasError = true;
                         Cached = Array.Empty<string>();
                         RowsCount = 0;
@@ -479,6 +480,27 @@ namespace UTCGoogleSheetsDataProvider
         private void RefreshTimer_Tick(object sender, EventArgs e)
         {
             ReloadInBackground();
+        }
+
+        private bool _disposed;
+
+        /// <summary>
+        /// Stops the refresh timer and releases the reload lock. Without this the
+        /// DispatcherTimer keeps ticking after the provider is dropped, keeping it alive
+        /// and refreshing in the background forever.
+        /// </summary>
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _refreshTimer.Stop();
+            _refreshTimer.Tick -= RefreshTimer_Tick;
+            // Do NOT dispose _reloadLock here: an in-flight ReloadValues Task.Run may still
+            // call _reloadLock.Release() in its finally block, which would throw
+            // ObjectDisposedException on a fire-and-forget task. The SemaphoreSlim is a tiny
+            // managed object and will be reclaimed by the GC together with this provider.
+            _disposed = true;
         }
     }
 }
